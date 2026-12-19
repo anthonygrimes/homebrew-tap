@@ -1,0 +1,152 @@
+name: Release formula
+run-name: Release ${{ inputs.formula }} ${{ inputs.version || '(latest)' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      formula:
+        description: 'Name of the formula to release'
+        required: true
+        type: string
+      version:
+        description: 'Version to publish (defaults to latest when blank)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-formula-${{ inputs.formula }}
+  cancel-in-progress: false
+
+env:
+  FORMULA: ${{ inputs.formula }}
+
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      sha256: ${{ steps.release.outputs.sha256 }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Find the release and checksum its source
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [[ ! "$FORMULA" =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
+            echo "::error::Invalid formula name: $FORMULA"
+            exit 1
+          fi
+          file=Formula/$FORMULA.rb
+          if [[ ! -f "$file" ]]; then
+            echo "::error::No such formula: $file"
+            exit 1
+          fi
+          SOURCE_REPO=$(sed -nE 's|^  url "https://github\.com/([^/]+/[^/]+)/archive/refs/tags/[^/"]+\.tar\.gz"$|\1|p' "$file")
+          if [[ ! "$SOURCE_REPO" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]]; then
+            echo "::error::The url in $file isn't a GitHub tag archive"
+            exit 1
+          fi
+          if [[ -z "$VERSION" ]]; then
+            VERSION=$(gh api "repos/$SOURCE_REPO/releases/latest" --jq .tag_name)
+          fi
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Not an X.Y.Z version: $VERSION"
+            exit 1
+          fi
+          if ! gh api "repos/$SOURCE_REPO/releases/tags/$VERSION" --silent; then
+            echo "::error::$SOURCE_REPO has no published release $VERSION"
+            exit 1
+          fi
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/source.tar.gz" \
+            "https://github.com/$SOURCE_REPO/archive/refs/tags/$VERSION.tar.gz"
+          sha256=$(sha256sum "$RUNNER_TEMP/source.tar.gz" | cut -d ' ' -f 1)
+          {
+            echo "version=$VERSION"
+            echo "sha256=$sha256"
+          } >> "$GITHUB_OUTPUT"
+          echo "$FORMULA $VERSION, sha256 \`$sha256\`" >> "$GITHUB_STEP_SUMMARY"
+
+  test:
+    needs: prepare
+    runs-on: macos-latest
+    timeout-minutes: 10
+    env:
+      FULL_NAME: anthonygrimes/tap/${{ inputs.formula }}
+      HOMEBREW_NO_ANALYTICS: '1'
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      HOMEBREW_NO_INSTALL_CLEANUP: '1'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Update formula
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          SHA256: ${{ needs.prepare.outputs.sha256 }}
+        run: scripts/update-formula.sh "$FORMULA" "$VERSION" "$SHA256"
+      - name: Update Homebrew
+        run: brew update
+      - name: Tap this checkout
+        run: |
+          brew tap anthonygrimes/tap "$GITHUB_WORKSPACE"
+          cp "Formula/$FORMULA.rb" "$(brew --repository anthonygrimes/tap)/Formula/$FORMULA.rb"
+          brew trust --formula "$FULL_NAME"
+      - name: Brew style
+        run: brew style "$FULL_NAME"
+      - name: Brew audit
+        env:
+          HOMEBREW_GITHUB_API_TOKEN: ${{ github.token }}
+        run: brew audit --strict --online "$FULL_NAME"
+      - name: Brew install
+        run: brew install "$FULL_NAME"
+      - name: Brew test
+        run: brew test "$FULL_NAME"
+      - name: Brew uninstall
+        run: brew uninstall "$FULL_NAME"
+
+  publish:
+    needs: [ prepare, test ]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: release
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          ssh-key: ${{ secrets.TAP_DEPLOY_KEY }}
+      - name: Update formula
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          SHA256: ${{ needs.prepare.outputs.sha256 }}
+        run: scripts/update-formula.sh "$FORMULA" "$VERSION" "$SHA256"
+      - name: Commit and push
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          if git diff --quiet; then
+            echo "::notice::The tap already has $FORMULA $VERSION. Nothing to publish."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "$FORMULA $VERSION" -- "Formula/$FORMULA.rb"
+          git pull --rebase origin main
+          git push origin HEAD:main
