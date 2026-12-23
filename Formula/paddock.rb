@@ -1,8 +1,8 @@
 class Paddock < Formula
   desc "Run projects in Lima VMs, away from the host"
   homepage "https://anthonygrimes.github.io/paddock/"
-  url "https://github.com/anthonygrimes/paddock/archive/refs/tags/0.0.0.tar.gz"
-  sha256 "0000000000000000000000000000000000000000000000000000000000000000"
+  url "https://github.com/anthonygrimes/paddock/archive/refs/tags/2026.12.0.tar.gz"
+  sha256 "d6ed6e081fb5aef4925c90339d5af6a4a24385f3c3faab37ef2aa94d710b2ee2"
   license "MIT"
 
   depends_on "go" => :build
