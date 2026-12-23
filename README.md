@@ -8,9 +8,9 @@
 
 ## Available Formulas
 
-| Formula | What it is |
-|---------|------------|
-|         |            |
+| Formula                                             | What it is                                                             |
+|-----------------------------------------------------|------------------------------------------------------------------------|
+| [paddock](https://github.com/anthonygrimes/paddock) | Run projects in Lima VMs, away from the host (Apple Silicon Macs only) |
 
 ## Install Tap
 
