@@ -16,12 +16,19 @@ formula=$1 version=$2 sha256=$3
 file=$(cd "$(dirname "$0")/.." && pwd)/Formula/$formula.rb
 [[ -f $file ]] || die "no such formula: $file"
 
+url=$(sed -nE 's|^  url "([^"]+)"$|\1|p' "$file")
+[[ $url =~ ^(https://github\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/releases/download)/([0-9]+\.[0-9]+\.[0-9]+)/([A-Za-z0-9._-]+)$ ]] ||
+  die "the url in $file isn't a GitHub release asset"
+base=${BASH_REMATCH[1]} current=${BASH_REMATCH[2]} asset=${BASH_REMATCH[3]}
+[[ $asset == *"$current"* ]] || die "the asset name in $file doesn't include its version, $current"
+url=$base/$version/${asset/"$current"/$version}
+
 updated=$(sed -E \
-  -e "s|^(  url \"https://github\.com/[^/]+/[^/]+/archive/refs/tags/)[^/\"]+(\.tar\.gz\")\$|\1$version\2|" \
+  -e "s|^(  url \")[^\"]+(\")\$|\1$url\2|" \
   -e "s|^(  sha256 \")[0-9a-f]{64}(\")\$|\1$sha256\2|" \
   "$file")
 
-[[ $(grep -cE "^  url \".*/refs/tags/$version\.tar\.gz\"\$" <<< "$updated") == 1 ]] ||
+[[ $(grep -cxF "  url \"$url\"" <<< "$updated") == 1 ]] ||
   die "couldn't set the url in $file"
 [[ $(grep -cE "^  sha256 \"$sha256\"\$" <<< "$updated") == 1 ]] ||
   die "couldn't set the sha256 in $file"
