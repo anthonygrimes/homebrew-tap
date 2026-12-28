@@ -13,7 +13,7 @@ formula=$1 version=$2 sha256=$3
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "invalid version: $version"
 [[ $sha256 =~ ^[0-9a-f]{64}$ ]] || die "invalid sha256: $sha256"
 
-file=$(cd "$(dirname "$0")/.." && pwd)/Formula/$formula.rb
+file=$(cd "$(dirname "$0")/../.." && pwd)/Formula/$formula.rb
 [[ -f $file ]] || die "no such formula: $file"
 
 url=$(sed -nE 's|^  url "([^"]+)"$|\1|p' "$file")

@@ -96,7 +96,7 @@ jobs:
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
           SHA256: ${{ needs.prepare.outputs.sha256 }}
-        run: scripts/update-cask.sh "$CASK" "$VERSION" "$SHA256"
+        run: .github/scripts/update-cask.sh "$CASK" "$VERSION" "$SHA256"
       - name: Update Homebrew
         run: brew update
       - name: Tap this checkout
@@ -134,7 +134,7 @@ jobs:
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
           SHA256: ${{ needs.prepare.outputs.sha256 }}
-        run: scripts/update-cask.sh "$CASK" "$VERSION" "$SHA256"
+        run: .github/scripts/update-cask.sh "$CASK" "$VERSION" "$SHA256"
       - name: Commit and push
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
