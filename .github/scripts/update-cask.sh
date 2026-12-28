@@ -13,7 +13,7 @@ cask=$1 version=$2 sha256=$3
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "invalid version: $version"
 [[ $sha256 =~ ^[0-9a-f]{64}$ ]] || die "invalid sha256: $sha256"
 
-file=$(cd "$(dirname "$0")/.." && pwd)/Casks/$cask.rb
+file=$(cd "$(dirname "$0")/../.." && pwd)/Casks/$cask.rb
 [[ -f $file ]] || die "no such cask: $file"
 
 updated=$(sed -E \
