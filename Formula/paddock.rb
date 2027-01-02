@@ -1,8 +1,8 @@
 class Paddock < Formula
   desc "Run projects in Lima VMs, away from the host"
   homepage "https://anthonygrimes.github.io/paddock/"
-  url "https://github.com/anthonygrimes/paddock/releases/download/2026.12.3/paddock-2026.12.3-darwin-arm64.tar.gz"
-  sha256 "2b93704fe267b46b44079f0a17a731f7fb155d465411b291791b7469b1a1bc5c"
+  url "https://github.com/anthonygrimes/paddock/releases/download/2027.1.1/paddock-2027.1.1-darwin-arm64.tar.gz"
+  sha256 "d97873ef6ab01bdc64b1b359ea18eb46e6628bc11bf9dd65dbf3196fbaafaf68"
   license "MIT"
 
   depends_on arch: :arm64
